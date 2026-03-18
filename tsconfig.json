@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "rootDir": ".",
+    "baseUrl": ".",
+    "outDir": "dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@email/*": ["src/email/*"],
+      "@services/*": ["src/services/*"],
+      "@repositories/*": ["src/repositories/*"],
+      "@mytypes/*": ["src/types/*"],
+      "@adapters/*": ["src/adapters/*"]
+    }
+    // "types": ["node"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts"
+    //   "tests/unit/handlers/auth.test.ts",
+    //   "tests/unit/handlers/general.test.ts",
+    //   "tests/unit/handlers/wishlist.test.ts"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

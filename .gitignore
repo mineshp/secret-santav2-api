@@ -1,0 +1,8 @@
+.env
+node_modules
+coverage
+.serverless
+local
+./src/scripts/generateToken.ts
+dist
+.DS_Store
