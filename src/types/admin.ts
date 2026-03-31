@@ -31,7 +31,10 @@ export interface SecretSantaMember {
   lastLoggedIn?: string;
   giftIdeasLastUpdated?: string;
   exclusionsLastUpdated?: string;
+  emailSentLastUpdated?: string;
 }
+
+type MemberStatus = 'PENDING' | 'VERIFIED' | 'AUTO_VERIFIED';
 
 export interface SecretSantaMemberWithAuth {
   memberName: string;
@@ -43,9 +46,17 @@ export interface SecretSantaMemberWithAuth {
   giftIdeas: string[];
   exclusions: string[];
   admin: boolean;
+  accountStatus: MemberStatus;
   lastLoggedIn?: string;
   giftIdeasLastUpdated?: string;
   exclusionsLastUpdated?: string;
+  emailSentLastUpdated?: string;
+}
+
+export interface GroupMemberWithAuthAndToken extends SecretSantaGroup {
+  email: string;
+  verificationToken: string;
+  verificationExpires: string;
 }
 
 export interface SecretSantaMemberInfo {
@@ -57,6 +68,7 @@ export interface SecretSantaMemberInfo {
   lastLoggedIn?: string;
   giftIdeasLastUpdated?: string;
   exclusionsLastUpdated?: string;
+  emailSentLastUpdated?: string;
 }
 
 export interface SetupGroupParams {

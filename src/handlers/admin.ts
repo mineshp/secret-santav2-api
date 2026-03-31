@@ -6,10 +6,12 @@ import {
   getMembersFromGroup,
   initiateDraw,
   removeGroup,
+  removeGroupMember,
   sendEmailToAllMembers,
   sendEmailToMember,
   setupGroup,
 } from '@services/admin.service';
+import Lambda from 'aws-sdk/clients/lambda';
 
 interface ParamsWithGroupID {
   groupID: string;
@@ -44,26 +46,44 @@ const setupNewSecretSantaGroup: Middleware<AppState> = async (
 
 const removeSecretSantaGroup: Middleware<AppState> = async (ctx) => {
   const { groupID } = ctx.params as ParamsWithGroupID;
+  const { ignoreAdmin } = ctx.query as { ignoreAdmin?: boolean };
 
   ctx.body = await removeGroup({
     groupID,
+    ignoreAdmin,
+  });
+};
+
+const removeSecretSantaGroupMember: Middleware<AppState> = async (ctx) => {
+  const { groupID, memberName } = ctx.params as ParamsWithMemberAndGroupID;
+  const user = ctx.state.user;
+
+  if (!user) {
+    ctx.status = 401;
+    return ctx.throw(401, 'Unauthorised access to resource, user is required');
+  }
+
+  ctx.body = await removeGroupMember({
+    user,
+    groupID,
+    memberName,
   });
 };
 
 const sendSecretSantaEmailToMembers: Middleware<AppState> = async (ctx) => {
   const { groupID } = ctx.params as ParamsWithGroupID;
 
-  const response = await sendEmailToAllMembers({ groupID });
+  await sendEmailToAllMembers({ groupID });
 
-  ctx.body = (response as { Payload: unknown }).Payload;
+  ctx.status = 200;
 };
 
 const sendSecretSantaEmailToMember: Middleware<AppState> = async (ctx) => {
   const { groupID, memberName } = ctx.params as ParamsWithMemberAndGroupID;
 
-  const response = await sendEmailToMember({ groupID, memberName });
+  await sendEmailToMember({ groupID, memberName });
 
-  ctx.body = (response as { Payload: unknown }).Payload;
+  ctx.status = 200;
 };
 
 const getMembersFromSecretSantaGroup: Middleware<AppState> = async (ctx) => {
@@ -78,6 +98,7 @@ export {
   initiateSecretSantaDraw,
   setupNewSecretSantaGroup,
   removeSecretSantaGroup,
+  removeSecretSantaGroupMember,
   sendSecretSantaEmailToMember,
   sendSecretSantaEmailToMembers,
   getMembersFromSecretSantaGroup,

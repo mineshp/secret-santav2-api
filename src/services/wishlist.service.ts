@@ -1,6 +1,6 @@
 import { GetSecretSantaRequestInput, GiftIdea } from '@mytypes/secretSanta';
 import {
-  addExclusionForMemberRepo,
+  updateExclusionForMemberRepo,
   addGiftIdeasForMemberRepo,
   getGiftIdeasForMemberRepo,
 } from '@repositories/wishlist.repository';
@@ -26,12 +26,12 @@ export async function addGiftIdeasForMember(input: {
   return addGiftIdeasForMemberRepo({ memberName, groupID, giftIdeas });
 }
 
-export async function addExclusionForMember(input: {
+export async function updateExclusionForMember(input: {
   memberName: string;
   groupID: string;
   exclusions: string[];
 }): Promise<void> {
   const { memberName, groupID, exclusions } = input;
 
-  return addExclusionForMemberRepo({ memberName, groupID, exclusions });
+  return updateExclusionForMemberRepo({ memberName, groupID, exclusions });
 }

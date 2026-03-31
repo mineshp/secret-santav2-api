@@ -4,7 +4,7 @@ import { Middleware } from 'koa';
 import { AppState } from '@mytypes/appState';
 import { GiftIdea } from '@mytypes/secretSanta';
 import {
-  addExclusionForMember,
+  updateExclusionForMember,
   addGiftIdeasForMember,
   getGiftIdeasForMember,
 } from '@services/wishlist.service';
@@ -55,32 +55,36 @@ export const addGiftIdeas: Middleware<AppState> = async (
   });
 };
 
-interface AddExclusionsParams {
+interface UpdateExclusionsParams {
   memberName: string;
   groupID: string;
 }
 
-interface AddExclusionsBody {
+interface UpdateExclusionsBody {
   exclusions: string[];
 }
 
-type AddExclusionsContext = RouterContext<AddExclusionsParams, AppState> & {
+type UpdateExclusionsContext = RouterContext<
+  UpdateExclusionsParams,
+  AppState
+> & {
   request: {
-    body: AddExclusionsBody;
+    body: UpdateExclusionsBody;
   };
 };
 
-export const addExclusions: Middleware<AppState> = async (
+export const updateExclusions: Middleware<AppState> = async (
   ctx,
 ): Promise<void> => {
   const { memberName, groupID } = ctx.params as ParamsWithMemberAndGroupID;
-  const { exclusions } = ctx.request.body as AddExclusionsBody;
 
-  if (!exclusions || exclusions.length < 1) {
-    ctx.throw(400, 'At least one exclusion is required');
+  const { exclusions } = ctx.request.body as UpdateExclusionsBody;
+
+  if (!exclusions) {
+    ctx.throw(400, 'Exclusions are required');
   }
 
-  ctx.body = await addExclusionForMember({
+  ctx.body = await updateExclusionForMember({
     memberName,
     groupID,
     exclusions,

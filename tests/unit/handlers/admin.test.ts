@@ -9,6 +9,7 @@ import {
   sendEmailToMember,
   sendEmailToAllMembers,
   getMembersFromGroup,
+  removeGroupMember,
 } from '@services/admin.service';
 import { HttpError } from '../../../src/errors/HttpError';
 
@@ -16,6 +17,7 @@ jest.mock('@services/admin.service', () => ({
   initiateDraw: jest.fn(),
   setupGroup: jest.fn(),
   removeGroup: jest.fn(),
+  removeGroupMember: jest.fn(),
   sendEmailToMember: jest.fn(),
   sendEmailToAllMembers: jest.fn(),
   getMembersFromGroup: jest.fn(),
@@ -202,6 +204,75 @@ describe('Admin API', () => {
 
       expect(response.status).toBe(200);
     });
+
+    test('DELETE /api/admin/:groupID?ignoreAdmin=true should remove the group for admin user with ignore admin query string', async () => {
+      const response = await request(app.callback())
+        .delete('/api/admin/testGroup')
+        .set('Authorization', `Bearer ${adminTestToken}`)
+        .query({ ignoreAdmin: 'true' });
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe('removeGroupMember', () => {
+    beforeEach(() => {
+      (removeGroupMember as jest.Mock).mockResolvedValue({});
+    });
+
+    afterEach(() => {
+      jest.resetAllMocks();
+    });
+
+    test('DELETE /api/admin/:groupID/:memberName should throw 401 if a non admin user attempts to access', async () => {
+      const response = await request(app.callback())
+        .delete('/api/admin/testGroup/testUser')
+        .set('Authorization', `Bearer ${nonAdminTestToken}`);
+
+      expect(response.status).toBe(401);
+    });
+
+    test('DELETE /api/admin/:groupID/:memberName should throw 404 not found if an admin user attempts to remove a member that does not exist', async () => {
+      (removeGroupMember as jest.Mock).mockRejectedValueOnce(
+        new HttpError(404, 'Member unknownUser not found for group testGroup'),
+      );
+
+      const response = await request(app.callback())
+        .delete('/api/admin/testGroup/unknownUser')
+        .set('Authorization', `Bearer ${adminTestToken}`);
+
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({
+        message: 'Member unknownUser not found for group testGroup',
+      });
+    });
+
+    test('DELETE /api/admin/:groupID/:memberName should throw 403 if attempting to remove an admin member', async () => {
+      (removeGroupMember as jest.Mock).mockRejectedValueOnce(
+        new HttpError(
+          403,
+          'Member testAdminUser is an admin for group testGroup, unable to remove admin members from group.',
+        ),
+      );
+
+      const response = await request(app.callback())
+        .delete('/api/admin/testGroup/testAdminUser')
+        .set('Authorization', `Bearer ${adminTestToken}`);
+
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({
+        message:
+          'Member testAdminUser is an admin for group testGroup, unable to remove admin members from group.',
+      });
+    });
+
+    test('DELETE /api/admin/:groupID/:memberName should successfully remove non admin member by admin user', async () => {
+      const response = await request(app.callback())
+        .delete('/api/admin/testGroup/test2User')
+        .set('Authorization', `Bearer ${adminTestToken}`);
+
+      expect(response.status).toBe(200);
+    });
   });
 
   describe('sendSecretSantaEmailToMembers', () => {
@@ -241,7 +312,7 @@ describe('Admin API', () => {
         .get('/api/admin/sendEmail/testGroup')
         .set('Authorization', `Bearer ${adminTestToken}`);
 
-      expect(response.status).toBe(204);
+      expect(response.status).toBe(200);
     });
   });
 
@@ -288,7 +359,7 @@ describe('Admin API', () => {
         .get('/api/admin/sendEmail/testGroup/testUser')
         .set('Authorization', `Bearer ${adminTestToken}`);
 
-      expect(response.status).toBe(204);
+      expect(response.status).toBe(200);
     });
   });
 

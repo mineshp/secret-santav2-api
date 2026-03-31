@@ -1,11 +1,13 @@
 jest.mock('@adapters/dynamoAdapter', () => ({
   getItem: jest.fn(),
   updateItem: jest.fn(),
+  putItem: jest.fn(),
 }));
 
-import { getItem, updateItem } from '@adapters/dynamoAdapter';
+import { getItem, putItem, updateItem } from '@adapters/dynamoAdapter';
 import {
   setLoggedInTimestampRepo,
+  setupAdminUserRepo,
   validateUserRepo,
 } from '@repositories/auth.repository';
 
@@ -87,6 +89,37 @@ describe('Auth Repository', () => {
         UpdateExpression: 'set lastLoggedIn = :loggedIn',
         ExpressionAttributeValues: {
           ':loggedIn': new Date().toISOString(),
+        },
+      });
+    });
+
+    test('setupAdminUserRepo > should setup the admin user for a secret santa group', async () => {
+      const response = await setupAdminUserRepo({
+        memberName: 'adminUser',
+        groupID: 'testGroup',
+        email: 'test@test.com',
+        secretPassphrase: 'holly',
+        verificationExpires: new Date(
+          new Date(
+            currentDate.setTime(currentDate.getTime() + 1 * 60 * 60 * 1000),
+          ),
+        ).toISOString(), // 1 hour from now
+        verificationToken: 'testToken',
+      });
+
+      expect(response).toEqual(undefined);
+      expect(putItem).toHaveBeenCalledTimes(1);
+      expect(putItem).toHaveBeenCalledWith({
+        TableName: 'secret-santa-dev',
+        Item: {
+          memberName: 'adminUser',
+          groupID: 'testGroup',
+          email: 'test@test.com',
+          admin: true,
+          secretPassphrase: 'holly',
+          accountStatus: 'PENDING',
+          verificationExpires: '2026-01-01T12:00:00.000Z',
+          verificationToken: 'testToken',
         },
       });
     });

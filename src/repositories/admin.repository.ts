@@ -5,7 +5,11 @@ import {
   putItem,
   deleteMultiple,
 } from '@adapters/dynamoAdapter';
-import { SecretSantaGroup, SecretSantaMemberWithAuth } from '@mytypes/admin';
+import {
+  SecretSantaGroup,
+  SecretSantaMemberWithAuth,
+  GroupMemberWithPassphrase,
+} from '@mytypes/admin';
 
 const TABLE_NAME = process.env.SECRET_SANTA_TABLE || 'secret-santa-dev';
 
@@ -30,6 +34,19 @@ export const setDrawnSecretSantaForMembersRepo = async (
       });
     }),
   );
+
+export const setEmailSentRepo = async (memberName: string, groupID: string) =>
+  updateItem({
+    TableName: TABLE_NAME,
+    Key: {
+      memberName,
+      groupID,
+    },
+    UpdateExpression: 'set emailSentLastUpdated = :eslu',
+    ExpressionAttributeValues: {
+      ':eslu': new Date().toISOString(),
+    },
+  });
 
 export const setupSecretSantaGroupRepo = async ({
   members,
@@ -59,6 +76,24 @@ export const getMembersFromGroupIDRepo = async (
   });
 };
 
+export const resetMemberRepo = async (memberName: string, groupID: string) =>
+  updateItem({
+    TableName: TABLE_NAME,
+    Key: {
+      memberName: memberName,
+      groupID: groupID,
+    },
+    UpdateExpression:
+      'set emailSentLastUpdated = :eslu, giftIdeas = :giftIdeas, exclusions = :exclusions, exclusionsLastUpdated = :exclusionsLastUpdated, secretSanta = :secretSanta',
+    ExpressionAttributeValues: {
+      ':eslu': null,
+      ':giftIdeas': [],
+      ':exclusions': [],
+      ':exclusionsLastUpdated': null,
+      ':secretSanta': null,
+    },
+  });
+
 export const removeSecretSantaGroupRepo = async (
   membersToDelete: SecretSantaGroup[],
 ) => {
@@ -68,7 +103,7 @@ export const removeSecretSantaGroupRepo = async (
 export const getMemberWithSecretPassphraseRepo = async (
   memberName: string,
   groupID: string,
-) => {
+): Promise<GroupMemberWithPassphrase | undefined> => {
   return getItem({
     TableName: TABLE_NAME,
     Key: {

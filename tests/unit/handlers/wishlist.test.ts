@@ -6,7 +6,7 @@ import { validateUserService } from '@services/auth.service';
 import {
   getGiftIdeasForMember,
   addGiftIdeasForMember,
-  addExclusionForMember,
+  updateExclusionForMember,
 } from '@services/wishlist.service';
 
 const mockGiftIdeas = ['New Laptop', 'Headphones', 'Smartwatch'];
@@ -16,11 +16,17 @@ const mockUser = {
   admin: false,
   groupID: 'testGroup',
 };
+const mockAdminUser = {
+  memberName: 'testAdminUser',
+  email: 'test@test.com',
+  admin: true,
+  groupID: 'testGroup',
+};
 
 jest.mock('@services/wishlist.service', () => ({
   getGiftIdeasForMember: jest.fn(),
   addGiftIdeasForMember: jest.fn(),
-  addExclusionForMember: jest.fn(),
+  updateExclusionForMember: jest.fn(),
 }));
 
 jest.mock('@services/auth.service', () => ({
@@ -28,6 +34,7 @@ jest.mock('@services/auth.service', () => ({
 }));
 
 const testToken = jwt.sign(mockUser, process.env.JWT_SECRET);
+const testAdminToken = jwt.sign(mockAdminUser, process.env.JWT_SECRET);
 
 beforeEach(() => {
   (validateUserService as jest.Mock).mockResolvedValue(mockUser);
@@ -92,9 +99,10 @@ describe('addGiftIdeas', () => {
   });
 });
 
-describe('addExclusions', () => {
+describe('updateExclusions', () => {
   beforeEach(() => {
-    (addExclusionForMember as jest.Mock).mockResolvedValue({});
+    (validateUserService as jest.Mock).mockResolvedValue(mockAdminUser);
+    (updateExclusionForMember as jest.Mock).mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -104,7 +112,7 @@ describe('addExclusions', () => {
   test('PUT /api/exclusions/:memberName/:groupID should save exclusions', async () => {
     const response = await request(app.callback())
       .put('/api/exclusions/testUser/testGroup')
-      .set('Authorization', `Bearer ${testToken}`)
+      .set('Authorization', `Bearer ${testAdminToken}`)
       .send({
         exclusions: ['testUser2', 'testUser3'],
       });
@@ -115,19 +123,19 @@ describe('addExclusions', () => {
   test('PUT /api/exclusions/:memberName/:groupID should throw 401 Bad Request if exclusions are not provided', async () => {
     const response = await request(app.callback())
       .put('/api/exclusions/testUser/testGroup')
-      .set('Authorization', `Bearer ${testToken}`);
+      .set('Authorization', `Bearer ${testAdminToken}`);
 
     expect(response.status).toBe(400);
   });
 
-  test('PUT /api/exclusions/:memberName/:groupID should throw 401 Bad Request if exclusions are empty', async () => {
+  test('PUT /api/exclusions/:memberName/:groupID should reset exlusions back to empty array if exclusions are empty', async () => {
     const response = await request(app.callback())
       .put('/api/exclusions/testUser/testGroup')
-      .set('Authorization', `Bearer ${testToken}`)
+      .set('Authorization', `Bearer ${testAdminToken}`)
       .send({
         exclusions: [],
       });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
   });
 });

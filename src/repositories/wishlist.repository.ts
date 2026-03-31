@@ -26,7 +26,7 @@ export async function addGiftIdeasForMemberRepo({
   });
 }
 
-export async function addExclusionForMemberRepo({
+export async function updateExclusionForMemberRepo({
   memberName,
   groupID,
   exclusions,
@@ -35,6 +35,11 @@ export async function addExclusionForMemberRepo({
   groupID: string;
   exclusions: string[];
 }): Promise<void> {
+  console.log('Updating exclusions for member:', {
+    memberName,
+    groupID,
+    exclusions,
+  });
   return updateItem({
     TableName: TABLE_NAME,
     Key: {

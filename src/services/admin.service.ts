@@ -12,11 +12,15 @@ import {
   setDrawnSecretSantaForMembersRepo,
   removeSecretSantaGroupRepo,
   getMemberWithSecretPassphraseRepo,
+  setEmailSentRepo,
+  resetMemberRepo,
 } from '@repositories/admin.repository';
 
 import { HttpError } from '../errors/HttpError';
 import codes from '../utilities/codes';
 import { DrawResult, generateDraw, getListOfNames } from '../utilities/draw';
+import { User } from '@mytypes/appState';
+import { buildMembersWelcomeEmail, sendEmails } from '@email/drawGenerated';
 
 export async function initiateDraw(input: {
   groupID: string;
@@ -77,7 +81,8 @@ export async function initiateDraw(input: {
   //   );
 
   if (drawCompleted) {
-    await drawGenerated.sendEmail(groupID, membersForGroup);
+    // console.log('Sending emails to members for group', groupID);
+    // await drawGenerated.sendEmail(groupID, membersForGroup);
     return true;
   }
 
@@ -85,19 +90,72 @@ export async function initiateDraw(input: {
   return false;
 }
 
-export async function removeGroup(input: { groupID: string }): Promise<void> {
+export async function removeGroup(input: {
+  groupID: string;
+  ignoreAdmin?: boolean;
+}): Promise<void> {
   const membersForGroup = await getMembersFromGroupIDRepo(input.groupID);
-  console.log(membersForGroup);
+
   if (membersForGroup.length === 0) {
     throw new HttpError(404, `No members found for group ${input.groupID}`);
   }
 
-  const membersToDelete: SecretSantaGroup[] = membersForGroup.map((member) => ({
+  // Admin user would have logged in order to perform this action
+  // This -> != checks for null and undefined
+  const adminMember = membersForGroup.find(
+    (member) => member.admin && member.lastLoggedIn != null,
+  );
+
+  if (input.ignoreAdmin && adminMember) {
+    // Reset admin member data
+    await resetMemberRepo(adminMember.memberName, input.groupID);
+  }
+
+  const membersToDelete: SecretSantaGroup[] = membersForGroup
+    .filter((member) => {
+      if (input.ignoreAdmin) {
+        return member.admin === false;
+      }
+      return true;
+    })
+    .map((member) => ({
+      memberName: member.memberName,
+      groupID: input.groupID,
+    }));
+
+  return removeSecretSantaGroupRepo(membersToDelete);
+}
+
+export async function removeGroupMember(input: {
+  user: User;
+  groupID: string;
+  memberName: string;
+}): Promise<void> {
+  const membersForGroup = await getMembersFromGroupIDRepo(input.groupID);
+  const member = membersForGroup.find(
+    (member) => member.memberName === input.memberName,
+  );
+
+  if (membersForGroup.length === 0 || !member) {
+    throw new HttpError(
+      404,
+      `Member ${input.memberName} not found for group ${input.groupID}`,
+    );
+  }
+
+  if (input.user.memberName === member.memberName && member.admin) {
+    throw new HttpError(
+      403,
+      `Member ${input.user.memberName} is the super user for this group and cannot be removed.`,
+    );
+  }
+
+  const memberToDelete: SecretSantaGroup = {
     memberName: member.memberName,
     groupID: input.groupID,
-  }));
-  console.log(membersToDelete);
-  return removeSecretSantaGroupRepo(membersToDelete);
+  };
+
+  return removeSecretSantaGroupRepo([memberToDelete]);
 }
 
 export async function setupGroup(input: {
@@ -109,6 +167,14 @@ export async function setupGroup(input: {
       400,
       'Unable to create a group with less than two members.',
     );
+  }
+
+  const existingMembersForGroup = await getMembersFromGroupIDRepo(
+    input.groupID,
+  );
+
+  if (existingMembersForGroup.length > 1) {
+    throw new HttpError(400, `Group ${input.groupID} already has members.`);
   }
 
   // Clone list to avoid mutating state
@@ -127,17 +193,32 @@ export async function setupGroup(input: {
         giftIdeas: [],
         exclusions: [],
         admin: person.admin ?? false,
+        accountStatus: 'AUTO_VERIFIED',
       };
     },
   );
 
+  let adminMember = buildMembers[0];
+  if ((buildMembers[0].admin = true)) {
+    buildMembers.splice(0, 1);
+  }
+
   await setupSecretSantaGroupRepo({ members: buildMembers });
 
-  return buildMembers.map((member) => ({
+  const membersSetup = buildMembers.map((member) => ({
     memberName: member.memberName,
     email: member.email,
     groupID: input.groupID,
   }));
+
+  return [
+    {
+      memberName: adminMember.memberName,
+      email: adminMember.email,
+      groupID: input.groupID,
+    },
+    ...membersSetup,
+  ];
 }
 
 export async function sendEmailToMember(input: {
@@ -156,8 +237,20 @@ export async function sendEmailToMember(input: {
       `Member ${input.memberName} not found for group ${input.groupID}`,
     );
   }
+  const emailBody = buildMembersWelcomeEmail(
+    {
+      members: [{ ...member, groupName: input.groupID }],
+    },
+    {
+      from: process.env.SENDER_EMAIL!,
+      reply_to: process.env.REPLY_TO_EMAIL!,
+      subject: `🎁 Your Secret Santa details are ready`,
+    },
+  );
 
-  return drawGenerated.sendEmail(input.groupID, [member]);
+  return sendEmails([emailBody]).then(() => {
+    return setEmailSentRepo(input.memberName, input.groupID);
+  });
 }
 
 export async function sendEmailToAllMembers(input: {
@@ -175,10 +268,30 @@ export async function sendEmailToAllMembers(input: {
       memberName,
       secretPassphrase,
       email,
+      groupName: input.groupID,
     }),
   );
 
-  return drawGenerated.sendEmail(input.groupID, members);
+  const emailBody = buildMembersWelcomeEmail(
+    {
+      members,
+    },
+    {
+      from: process.env.SENDER_EMAIL!,
+      reply_to: process.env.REPLY_TO_EMAIL!,
+      subject: `🎁 Your Secret Santa details are ready`,
+    },
+  );
+
+  console.log('EMAIL BODY', emailBody);
+
+  return sendEmails([emailBody]).then(() => {
+    return Promise.all(
+      members.map((member) =>
+        setEmailSentRepo(member.memberName, input.groupID),
+      ),
+    );
+  });
 }
 
 export async function getMembersFromGroup(input: {

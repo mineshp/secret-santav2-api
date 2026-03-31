@@ -6,7 +6,7 @@ jest.mock('@adapters/dynamoAdapter', () => ({
 import { getItem, updateItem } from '@adapters/dynamoAdapter';
 import { GiftIdea } from '@mytypes/secretSanta';
 import {
-  addExclusionForMemberRepo,
+  updateExclusionForMemberRepo,
   addGiftIdeasForMemberRepo,
   getGiftIdeasForMemberRepo,
 } from '@repositories/wishlist.repository';
@@ -59,9 +59,9 @@ describe('Wishlist Repository', () => {
     });
   });
 
-  describe('addExclusionForMemberRepo', () => {
-    test('should add exclusions', async () => {
-      const response = await addExclusionForMemberRepo({
+  describe('updateExclusionForMemberRepo', () => {
+    test('should update exclusions', async () => {
+      const response = await updateExclusionForMemberRepo({
         groupID: 'testGroup',
         memberName: 'testUser1',
         exclusions: ['testUser2'],

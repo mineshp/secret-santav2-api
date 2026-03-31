@@ -6,7 +6,8 @@ custom:
   tableName: 'secret-santa-api-${self:provider.stage}'
   whitelist: 'http://192.168.1.7:3000,http://localhost:3000,http://secretsanta.mineshdesigns.co.uk,http://secretsanta.mineshdesigns.co.uk.s3-website-eu-west-1.amazonaws.com'
   jwtSecret: ${env:JWT_SECRET}
-  senderEmail: 'mineshdesigns@gmail.com'
+  senderEmail: 'no-reply@mineshdesigns.co.uk'
+  replyEmail: 'mineshdesigns@gmail.com'
   sendEmailFunction: 'secret-santav2-api-prod-send-email'
   serverless-offline:
     httpPort: 4000
@@ -16,7 +17,7 @@ custom:
 
 provider:
   name: aws
-  runtime: nodejs24.x
+  runtime: nodejs20.x
   region: eu-west-1
   stage: prod
   environment:
@@ -25,6 +26,7 @@ provider:
     WHITELIST: ${self:custom.whitelist}
     JWT_SECRET: ${self:custom.jwtSecret}
     SENDER_EMAIL: ${self:custom.senderEmail}
+    REPLY_TO_EMAIL: ${self:custom.replyEmail}
     SEND_EMAIL_FUNCTION: ${self:custom.sendEmailFunction}
   iamRoleStatements:
     - Effect: Allow
@@ -49,6 +51,17 @@ provider:
                 ],
               ],
           }
+        - {
+            'Fn::Join':
+              [
+                '/',
+                [
+                  { 'Fn::GetAtt': ['DynamoDBTable', 'Arn'] },
+                  'index',
+                  'verificationToken-index',
+                ],
+              ],
+          }
     - Effect: Allow
       Action:
         - lambda:InvokeFunction
@@ -62,7 +75,7 @@ provider:
       Condition:
         StringEquals:
           ses:FromAddress:
-            - 'mineshdesigns@gmail.com'
+            - 'no-reply@mineshdesigns.co.uk'
 
 functions:
   app:
@@ -73,17 +86,17 @@ functions:
   send-email:
     handler: src/emailHandler.handler
   santaDrawEmail:
-    handler: src/email/drawGenerated.sendEmail
-    events:
-      - stream:
-          type: dynamodb
-          arn:
-            Fn::GetAtt:
-              - DynamoDBTable
-              - StreamArn
-          startingPosition: LATEST
-          batchSize: 10
-          maximumRetryAttempts: 3
+    handler: src/emails/drawGenerated.sendEmails
+    # events:
+    #   - stream:
+    #       type: dynamodb
+    #       arn:
+    #         Fn::GetAtt:
+    #           - DynamoDBTable
+    #           - StreamArn
+    #       startingPosition: LATEST
+    #       batchSize: 10
+    #       maximumRetryAttempts: 3
   #alexa-secret-santa-skill:
   #  handler: skill.handler
   #  events:
@@ -109,6 +122,12 @@ resources:
           - IndexName: groupID-index
             KeySchema:
               - AttributeName: groupID
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+          - IndexName: verificationToken-index
+            KeySchema:
+              - AttributeName: verificationToken
                 KeyType: HASH
             Projection:
               ProjectionType: ALL

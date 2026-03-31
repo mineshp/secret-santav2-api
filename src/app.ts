@@ -9,21 +9,27 @@ import {
   getMembersFromSecretSantaGroup,
   initiateSecretSantaDraw,
   removeSecretSantaGroup,
+  removeSecretSantaGroupMember,
   sendSecretSantaEmailToMember,
   sendSecretSantaEmailToMembers,
   setupNewSecretSantaGroup,
 } from './handlers/admin';
-import { login } from './handlers/auth';
+import { login, signup, verifyAdmin } from './handlers/auth';
 import {
   getSecretSanta,
   getSecretSantaRevealed,
   setSecretSantaRevealed,
 } from './handlers/secretSanta';
-import { addExclusions, addGiftIdeas, getGiftIdeas } from './handlers/wishlist';
+import {
+  updateExclusions,
+  addGiftIdeas,
+  getGiftIdeas,
+} from './handlers/wishlist';
 import errorHandler from './middleware/errorHandler';
 import requireAdminUser from './middleware/requireAdminUser';
 import requireAuthorisedUser from './middleware/requireAuthorisedUser';
 import requireUserOwnership from './middleware/requireUserOwnership';
+import { verify } from 'crypto';
 
 const app = new Koa();
 const router = new Router<AppState>();
@@ -34,7 +40,9 @@ router.get('/api/health', healthCheck);
 router.get('/api/displayQuotes', secretSantaQuotes);
 
 // Auth routes
+router.post('/api/user/signup', signup);
 router.post('/api/user/login', login);
+router.get('/api/user/verify', verifyAdmin);
 
 // Wishlist routes
 router.get(
@@ -51,8 +59,8 @@ router.put(
 router.put(
   '/api/exclusions/:memberName/:groupID',
   requireAuthorisedUser,
-  requireUserOwnership,
-  addExclusions,
+  requireAdminUser,
+  updateExclusions,
 );
 
 // Admin routes, user requires admin permission to access
@@ -86,6 +94,13 @@ router.post(
   requireAdminUser,
   setupNewSecretSantaGroup,
 );
+router.delete(
+  '/api/admin/:groupID/:memberName',
+  requireAuthorisedUser,
+  requireAdminUser,
+  removeSecretSantaGroupMember,
+);
+
 router.delete(
   '/api/admin/:groupID',
   requireAuthorisedUser,

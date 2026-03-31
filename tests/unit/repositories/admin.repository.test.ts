@@ -20,9 +20,12 @@ import {
   getMembersFromGroupIDRepo,
   getMemberWithSecretPassphraseRepo,
   removeSecretSantaGroupRepo,
+  resetMemberRepo,
   setDrawnSecretSantaForMembersRepo,
+  setEmailSentRepo,
   setupSecretSantaGroupRepo,
 } from '@repositories/admin.repository';
+import { stat } from 'node:fs';
 
 describe('Admin Repository', () => {
   const currentDate = new Date('2026-01-01T11:00:00.000Z');
@@ -62,9 +65,14 @@ describe('Admin Repository', () => {
     });
   });
 
+  afterEach(() => {
+    jest.resetAllMocks();
+  });
+
   afterAll(() => {
     jest.useRealTimers();
   });
+
   describe('repositories > admin', () => {
     const drawResults = [
       {
@@ -97,6 +105,7 @@ describe('Admin Repository', () => {
         giftIdeas: [],
         exclusions: [],
         admin: true,
+        accountStatus: 'AUTO_VERIFIED',
       },
       {
         memberName: 'testUser2',
@@ -107,6 +116,7 @@ describe('Admin Repository', () => {
         giftIdeas: [],
         exclusions: [],
         admin: false,
+        accountStatus: 'AUTO_VERIFIED',
       },
     ];
     test('should set secret santa drawn members', async () => {
@@ -159,6 +169,7 @@ describe('Admin Repository', () => {
           createdAt: currentDate.toISOString(),
           giftIdeas: [],
           exclusions: [],
+          accountStatus: 'AUTO_VERIFIED',
           admin: true,
         },
       });
@@ -173,6 +184,7 @@ describe('Admin Repository', () => {
           createdAt: currentDate.toISOString(),
           giftIdeas: [],
           exclusions: [],
+          accountStatus: 'AUTO_VERIFIED',
           admin: false,
         },
       });
@@ -222,6 +234,47 @@ describe('Admin Repository', () => {
           groupID: 'testGroup',
         },
         ProjectionExpression: 'memberName,secretPassphrase,email',
+      });
+    });
+
+    test('should update the emailSentLastUpdated date', async () => {
+      const response = await setEmailSentRepo('testUser1', 'testGroup');
+
+      expect(response).toEqual({});
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(updateItem).toHaveBeenCalledWith({
+        TableName: 'secret-santa-dev',
+        Key: {
+          memberName: 'testUser1',
+          groupID: 'testGroup',
+        },
+        UpdateExpression: 'set emailSentLastUpdated = :eslu',
+        ExpressionAttributeValues: {
+          ':eslu': currentDate.toISOString(),
+        },
+      });
+    });
+
+    test('should reset the admin member', async () => {
+      const response = await resetMemberRepo('testUser1', 'testGroup');
+
+      expect(response).toEqual({});
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(updateItem).toHaveBeenCalledWith({
+        TableName: 'secret-santa-dev',
+        Key: {
+          memberName: 'testUser1',
+          groupID: 'testGroup',
+        },
+        UpdateExpression:
+          'set emailSentLastUpdated = :eslu, giftIdeas = :giftIdeas, exclusions = :exclusions, exclusionsLastUpdated = :exclusionsLastUpdated, secretSanta = :secretSanta',
+        ExpressionAttributeValues: {
+          ':eslu': null,
+          ':giftIdeas': [],
+          ':exclusions': [],
+          ':exclusionsLastUpdated': null,
+          ':secretSanta': null,
+        },
       });
     });
   });

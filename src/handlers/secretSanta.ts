@@ -35,33 +35,3 @@ export const getSecretSantaRevealed: Middleware<AppState> = async (ctx) => {
 
   ctx.body = await getSecretSantaRevealedFlag({ memberName, groupID });
 };
-
-/// DELETE BELOW ONCE TESTS PASS
-// import { Middleware } from 'koa';
-// import { AppState } from '../types/appState';
-// import {
-//   getMySecretSanta,
-//   getSecretSantaRevealedFlag,
-//   setSecretSantaRevealedFlag,
-// } from '@services/secretSanta.service';
-
-// export const getSecretSanta: Middleware<AppState> = async (ctx) => {
-//   const { memberName, groupID } = ctx.params;
-
-//   ctx.body = await getMySecretSanta({ memberName, groupID });
-// };
-
-// export const setSecretSantaRevealed: Middleware<AppState> = async (ctx) => {
-//   const { memberName, groupID } = ctx.params;
-
-//   await setSecretSantaRevealedFlag({ groupID, memberName });
-
-//   ctx.status = 204;
-// };
-
-// export const getSecretSantaRevealed: Middleware<AppState> = async (ctx) => {
-//   const { memberName, groupID } = ctx.params;
-//   console.log('SHOULD NOT SEE THIS');
-
-//   ctx.body = await getSecretSantaRevealedFlag({ memberName, groupID });
-// };

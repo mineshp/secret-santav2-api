@@ -8,6 +8,9 @@ export const mockDocumentClient = {
   scan: jest.fn(),
 };
 
+process.env.SENDER_EMAIL = 'test@example.com';
+process.env.REPLY_TO_EMAIL = 'reply@example.com';
+
 export const mockLambda = {
   invoke: jest.fn(),
 };
